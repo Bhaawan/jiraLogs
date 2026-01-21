@@ -2,11 +2,14 @@ package com.example.jiraLogs.services;
 
 import com.example.jiraLogs.DTO.JiraResponse;
 import com.example.jiraLogs.DTO.JiraResponse.WorklogItem;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
 
 
 @Service
@@ -21,12 +24,10 @@ public class JiraService {
     // This represents the JSON body you send TO Jira
     public record JiraSearchRequest(String jql, String[] fields, int maxResults) {}
 
-    public List<WorklogItem> fetchAllWorkLogs(String startDate, String endDate){
+    public Map<String, ArrayList<LocalDate>> fetchAllWorkLogs(String startDate, String endDate){
         String jql = "worklogAuthor = currentUser() AND worklogDate >= "+startDate+" AND worklogDate <= "+endDate+" ORDER BY created DESC";
 
-        String jql1 = "worklogAuthor = currentUser() AND worklogDate >= \"2025-11-12\" AND worklogDate <= endOfMonth() ORDER BY created DESC";
-
-        JiraSearchRequest requestBody = new JiraSearchRequest(jql1, new String[]{"worklog"}, 100);
+        JiraSearchRequest requestBody = new JiraSearchRequest(jql, new String[]{"worklog", "summary"}, 100);
 
         JiraResponse response = jiraClient.post()
                 .uri("/rest/api/3/search/jql")
@@ -34,21 +35,54 @@ public class JiraService {
                 .retrieve()
                 .body(JiraResponse.class);
 
-        List<WorklogItem> allMyLogs = new ArrayList<>();
+        Map<String,List<WorklogItem>> allMyLogs = new HashMap<>();
 
         if(response!=null && response.issues()!=null){
             response.issues().forEach(issue -> {
                 // Check for nulls to avoid NullPointerExceptions if data is missing
-                if (issue.fields() != null
-                        && issue.fields().worklog() != null
-                        && issue.fields().worklog().worklogs() != null) {
 
-                    // Add all logs from this issue to our main list
-                    allMyLogs.addAll(issue.fields().worklog().worklogs());
+                String issueKey = issue.key();
+                JiraResponse.WorklogContainer workLog = fetchWorkLogForIssue(issueKey);
+
+                if(allMyLogs.containsKey(issueKey)){
+                    allMyLogs.get(issueKey).addAll(workLog.worklogs());
+                }else{
+                    allMyLogs.put(issueKey,new ArrayList<>(workLog.worklogs()));
                 }
             });
         }
 
-        return allMyLogs;
+        Map<String, ArrayList<LocalDate>> finalAllMyLogs = new HashMap<>();
+
+        allMyLogs.forEach((issueId, issueLogs)->{
+            issueLogs.forEach((log)->{
+                if(log.author()!=null && log.author().displayName().equals("Bhaawan Shriwastav")){
+                    String logDateTimeStamp = log.started();
+                    OffsetDateTime odt = OffsetDateTime.parse(logDateTimeStamp, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ"));
+                    LocalDate logDate = odt.toLocalDate();
+
+                    LocalDate start = LocalDate.parse(startDate);
+                    LocalDate end = LocalDate.parse(endDate);
+
+                    if(!logDate.isBefore(start) && !logDate.isAfter(end)){
+                        if(!(finalAllMyLogs.containsKey(issueId))){
+                            finalAllMyLogs.put(issueId, new ArrayList<>());
+                        }
+
+                        finalAllMyLogs.get(issueId).add(logDate);
+                    }
+                }
+
+            });
+        });
+
+        return finalAllMyLogs;
+    }
+
+    private JiraResponse.WorklogContainer fetchWorkLogForIssue(String key){
+        return jiraClient.get()
+                .uri("/rest/api/2/issue/"+key+"/worklog")
+                .retrieve()
+                .body(JiraResponse.WorklogContainer.class);
     }
 }

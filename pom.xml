@@ -12,7 +12,7 @@
 	<artifactId>jiraLogs</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>jiraLogs</name>
-	<description>Jira work logs on callander</description>
+	<description>Jira work logs on calendar</description>
 	<url/>
 	<licenses>
 		<license/>

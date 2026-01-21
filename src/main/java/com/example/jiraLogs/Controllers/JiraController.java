@@ -13,7 +13,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/apiV1/")
@@ -26,7 +29,7 @@ public class JiraController {
     }
 
     @GetMapping("/getlogs")
-    public ResponseEntity<List<WorklogItem>> getLogs(){
-        return new ResponseEntity<List<WorklogItem>>(jiraService.fetchAllWorkLogs("dummy", "dummy"), HttpStatus.OK);
+    public ResponseEntity<Map<String, ArrayList<LocalDate>>> getLogs(){
+        return new ResponseEntity<Map<String, ArrayList<LocalDate>>>(jiraService.fetchAllWorkLogs("2025-11-01", "2025-11-30"), HttpStatus.OK);
     }
 }
